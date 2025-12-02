@@ -1,0 +1,559 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>График отпусков и дней рождений</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#3B82F6',
+            vacation: '#3B82F6',
+            birthday: '#EF4444'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn 0.3s ease-in; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gray-100">
+  <!-- Login Modal -->
+  <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-xl max-w-md w-full p-8 fade-in">
+      <div class="text-center mb-8">
+        <div class="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4">
+          <i class="fas fa-calendar-alt text-blue-600 text-2xl"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-gray-900">Вход в систему</h2>
+        <p class="text-gray-600 mt-2">Введите учетные данные для доступа</p>
+      </div>
+      
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Логин</label>
+          <input type="text" id="loginUsername" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Введите логин" required>
+        </div>
+        
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-2">Пароль</label>
+          <input type="password" id="loginPassword" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Введите пароль" required>
+        </div>
+        
+        <div id="loginError" class="text-red-600 text-sm hidden"></div>
+        
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-medium transition-colors">
+          Войти
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App (hidden until login) -->
+  <div id="mainApp" class="hidden">
+    <!-- Header -->
+    <div class="bg-white shadow-sm border-b">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center py-6">
+          <div class="flex items-center space-x-3">
+            <div class="bg-blue-100 p-2 rounded-lg">
+              <i class="fas fa-calendar-alt text-blue-600 text-xl"></i>
+            </div>
+            <div>
+              <h1 class="text-2xl font-bold text-gray-900">График отпусков и дней рождений</h1>
+              <p class="text-gray-600">Отслеживайте отпуска и дни рождения сотрудников</p>
+            </div>
+          </div>
+          <div class="flex items-center space-x-4">
+            <span id="currentUsername" class="text-gray-700 font-medium"></span>
+            <button id="logoutBtn" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg transition-colors">
+              Выйти
+            </button>
+            <button id="addEventBtn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center space-x-2 transition-colors">
+              <i class="fas fa-plus"></i>
+              <span>Добавить событие</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+        <!-- Calendar -->
+        <div class="lg:col-span-3">
+          <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+            <!-- Calendar Header -->
+            <div class="bg-gray-50 px-6 py-4 border-b">
+              <div class="flex justify-between items-center">
+                <button id="prevMonth" class="p-2 hover:bg-gray-200 rounded-lg transition-colors">
+                  <span class="text-gray-600">←</span>
+                </button>
+                <h2 id="currentMonthYear" class="text-xl font-semibold text-gray-900">Декабрь 2025</h2>
+                <button id="nextMonth" class="p-2 hover:bg-gray-200 rounded-lg transition-colors">
+                  <span class="text-gray-600">→</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Calendar Grid -->
+            <div class="p-6">
+              <div class="grid grid-cols-7 gap-1 mb-2">
+                <div class="text-center font-medium text-gray-600 py-2">Пн</div>
+                <div class="text-center font-medium text-gray-600 py-2">Вт</div>
+                <div class="text-center font-medium text-gray-600 py-2">Ср</div>
+                <div class="text-center font-medium text-gray-600 py-2">Чт</div>
+                <div class="text-center font-medium text-gray-600 py-2">Пт</div>
+                <div class="text-center font-medium text-gray-600 py-2">Сб</div>
+                <div class="text-center font-medium text-gray-600 py-2">Вс</div>
+              </div>
+              <div id="calendarGrid" class="grid grid-cols-7 gap-1">
+                <!-- Calendar days will be inserted here -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Events List -->
+        <div class="lg:col-span-1">
+          <div class="bg-white rounded-xl shadow-lg overflow-hidden">
+            <div class="px-6 py-4 border-b">
+              <h3 class="text-lg font-semibold text-gray-900">События в этом месяце</h3>
+              <p id="eventsCount" class="text-gray-600 text-sm">0 событий</p>
+            </div>
+            <div id="eventsList" class="divide-y max-h-96 overflow-y-auto">
+              <!-- Events will be inserted here -->
+            </div>
+          </div>
+
+          <!-- Legend -->
+          <div class="mt-6 bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">Легенда</h3>
+            <div class="space-y-3">
+              <div class="flex items-center space-x-3">
+                <div class="w-4 h-4 bg-blue-500 rounded"></div>
+                <span class="text-gray-700">Отпуск</span>
+              </div>
+              <div class="flex items-center space-x-3">
+                <div class="w-4 h-4 bg-red-500 rounded"></div>
+                <span class="text-gray-700">День рождения</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal -->
+    <div id="eventModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-xl max-w-md w-full max-h-screen overflow-y-auto fade-in">
+        <div class="p-6">
+          <div class="flex justify-between items-center mb-6">
+            <h3 id="modalTitle" class="text-xl font-semibold text-gray-900">Добавить событие</h3>
+            <button id="closeModal" class="text-gray-400 hover:text-gray-600">
+              <i class="fas fa-times text-xl"></i>
+            </button>
+          </div>
+
+          <form id="eventForm" class="space-y-4">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Тип события</label>
+              <select id="eventType" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <option value="vacation">Отпуск</option>
+                <option value="birthday">День рождения</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Имя сотрудника</label>
+              <input type="text" id="eventName" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Введите имя" required>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Дата</label>
+              <input type="date" id="eventDate" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500" required>
+            </div>
+
+            <div id="endDateField" class="hidden">
+              <label class="block text-sm font-medium text-gray-700 mb-2">Окончание (для отпуска)</label>
+              <input type="date" id="eventEndDate" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Цвет</label>
+              <input type="color" id="eventColor" class="w-full h-10 border border-gray-300 rounded-lg" value="#3B82F6">
+            </div>
+
+            <div class="flex space-x-3 pt-4">
+              <button type="button" id="cancelBtn" class="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">Отмена</button>
+              <button type="submit" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">Добавить</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Authentication
+    const validUsers = [
+      { username: 'admin', password: 'admin123', name: 'Администратор' },
+      { username: 'user', password: 'user123', name: 'Пользователь' }
+    ];
+    let currentUser = null;
+
+    // State management
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+    let events = JSON.parse(localStorage.getItem('vacationEvents')) || [
+      { id: 1, type: 'vacation', name: 'Иван Петров', startDate: '2025-12-05', endDate: '2025-12-15', color: '#3B82F6' },
+      { id: 2, type: 'birthday', name: 'Мария Сидорова', startDate: '2025-12-08', endDate: '2025-12-08', color: '#EF4444' },
+      { id: 3, type: 'vacation', name: 'Алексей Козлов', startDate: '2025-12-12', endDate: '2025-12-20', color: '#10B981' },
+      { id: 4, type: 'birthday', name: 'Елена Волкова', startDate: '2025-12-25', endDate: '2025-12-25', color: '#F59E0B' },
+      { id: 5, type: 'vacation', name: 'Дмитрий Смирнов', startDate: '2025-12-18', endDate: '2025-12-28', color: '#8B5CF6' }
+    ];
+    let currentEventId = null;
+
+    // DOM elements
+    const loginModal = document.getElementById('loginModal');
+    const mainApp = document.getElementById('mainApp');
+    const currentUsername = document.getElementById('currentUsername');
+    const calendarGrid = document.getElementById('calendarGrid');
+    const currentMonthYear = document.getElementById('currentMonthYear');
+    const eventsList = document.getElementById('eventsList');
+    const eventsCount = document.getElementById('eventsCount');
+    const eventModal = document.getElementById('eventModal');
+    const eventForm = document.getElementById('eventForm');
+    const modalTitle = document.getElementById('modalTitle');
+    const eventType = document.getElementById('eventType');
+    const endDateField = document.getElementById('endDateField');
+    const eventDate = document.getElementById('eventDate');
+    const eventEndDate = document.getElementById('eventEndDate');
+
+    // Initialize
+    checkAuth();
+
+    // Event listeners for authentication
+    document.getElementById('loginForm').addEventListener('submit', handleLogin);
+    document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+
+    // Event listeners for main app
+    document.getElementById('addEventBtn').addEventListener('click', () => openModal());
+    document.getElementById('prevMonth').addEventListener('click', prevMonth);
+    document.getElementById('nextMonth').addEventListener('click', nextMonth);
+    document.getElementById('closeModal').addEventListener('click', closeModal);
+    document.getElementById('cancelBtn').addEventListener('click', closeModal);
+    eventForm.addEventListener('submit', handleFormSubmit);
+    eventType.addEventListener('change', toggleEndDateField);
+
+    // Authentication functions
+    function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value;
+      const password = document.getElementById('loginPassword').value;
+      const loginError = document.getElementById('loginError');
+
+      const user = validUsers.find(u => u.username === username && u.password === password);
+      
+      if (user) {
+        currentUser = user;
+        loginError.classList.add('hidden');
+        loginModal.classList.add('hidden');
+        mainApp.classList.remove('hidden');
+        currentUsername.textContent = user.name;
+        renderCalendar();
+        updateEventsList();
+      } else {
+        loginError.textContent = 'Неверный логин или пароль';
+        loginError.classList.remove('hidden');
+      }
+    }
+
+    function handleLogout() {
+      currentUser = null;
+      mainApp.classList.add('hidden');
+      loginModal.classList.remove('hidden');
+      document.getElementById('loginForm').reset();
+      document.getElementById('loginError').classList.add('hidden');
+    }
+
+    function checkAuth() {
+      // Check if user is already authenticated (you could implement remember me functionality here)
+      // For now, always show login modal first
+    }
+
+    // Main app functions
+    function toggleEndDateField() {
+      if (eventType.value === 'birthday') {
+        endDateField.classList.add('hidden');
+        eventEndDate.required = false;
+      } else {
+        endDateField.classList.remove('hidden');
+        eventEndDate.required = true;
+      }
+    }
+
+    function renderCalendar() {
+      const daysInMonth = getDaysInMonth(currentMonth, currentYear);
+      const firstDay = getFirstDayOfMonth(currentMonth, currentYear);
+      let html = '';
+
+      // Empty cells for days before the first day of the month
+      for (let i = 0; i < firstDay; i++) {
+        html += '<div class="h-24 border border-gray-200 bg-gray-50"></div>';
+      }
+
+      // Days of the month
+      for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(currentYear, currentMonth, day);
+        const dateString = date.toISOString().split('T')[0];
+        const eventsForDate = getEventsForDate(dateString);
+        const isToday = date.toDateString() === new Date().toDateString();
+        
+        // Check if this date has birthday events
+        const hasBirthday = eventsForDate.some(event => event.type === 'birthday');
+        const bgColor = hasBirthday ? 'bg-red-50 border-red-300' : (isToday ? 'bg-blue-50 border-blue-300' : 'bg-white');
+        const textColor = hasBirthday ? 'text-red-700' : (isToday ? 'text-blue-600' : 'text-gray-700');
+        
+        let dayHtml = `<div class="h-24 border border-gray-200 p-1 relative ${bgColor}">
+          <div class="${textColor} text-sm font-medium mb-1">${day}</div>
+          <div class="space-y-1">`;
+        
+        eventsForDate.slice(0, 2).forEach(event => {
+          const nameShort = event.name.split(' ')[0];
+          const bgColor = event.type === 'birthday' ? 'bg-red-500' : 'bg-blue-500';
+          dayHtml += `<div class="text-xs p-1 rounded text-white truncate" style="background-color: ${event.color}" title="${event.name} (${formatDate(event.startDate)}${event.startDate !== event.endDate ? ' - ' + formatDate(event.endDate) : ''})">${nameShort}</div>`;
+        });
+        
+        if (eventsForDate.length > 2) {
+          dayHtml += `<div class="text-xs text-gray-500">+${eventsForDate.length - 2} еще</div>`;
+        }
+        
+        dayHtml += '</div></div>';
+        html += dayHtml;
+      }
+
+      calendarGrid.innerHTML = html;
+      currentMonthYear.textContent = `${getMonthName(currentMonth)} ${currentYear}`;
+    }
+
+    function getEventsForDate(dateString) {
+      return events.filter(event => {
+        const currentDate = new Date(dateString);
+        const start = new Date(event.startDate);
+        const end = new Date(event.endDate);
+        return currentDate >= start && currentDate <= end;
+      });
+    }
+
+    function updateEventsList() {
+      const eventsThisMonth = events.filter(event => {
+        const eventDate = new Date(event.startDate);
+        return eventDate.getMonth() === currentMonth && eventDate.getFullYear() === currentYear;
+      });
+
+      eventsCount.textContent = `${eventsThisMonth.length} событий`;
+      
+      if (eventsThisMonth.length === 0) {
+        eventsList.innerHTML = '<div class="p-6 text-center text-gray-500">Нет событий в этом месяце</div>';
+        return;
+      }
+
+      let html = '';
+      eventsThisMonth.forEach(event => {
+        const isVacation = event.type === 'vacation';
+        const icon = isVacation ? 'briefcase' : 'birthday-cake';
+        const startDate = formatDate(event.startDate);
+        const endDate = formatDate(event.endDate);
+        const dateDisplay = startDate === endDate ? startDate : `${startDate} - ${endDate}`;
+        
+        html += `
+          <div class="p-4 hover:bg-gray-50" data-id="${event.id}">
+            <div class="flex justify-between items-start">
+              <div class="flex items-center space-x-3">
+                <div class="w-3 h-3 rounded-full" style="background-color: ${event.color}"></div>
+                <div>
+                  <div class="font-medium text-gray-900">${event.name}</div>
+                  <div class="flex items-center space-x-2 text-sm text-gray-600">
+                    <i class="fas fa-${icon}"></i>
+                    <span>${dateDisplay}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex space-x-1">
+                <button class="edit-btn p-1 text-gray-400 hover:text-blue-600 transition-colors" data-id="${event.id}">
+                  <i class="fas fa-edit"></i>
+                </button>
+                <button class="delete-btn p-1 text-gray-400 hover:text-red-600 transition-colors" data-id="${event.id}">
+                  <i class="fas fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      eventsList.innerHTML = html;
+
+      // Add event listeners for edit and delete buttons
+      document.querySelectorAll('.edit-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = parseInt(e.currentTarget.dataset.id);
+          const event = events.find(e => e.id === id);
+          openModal(event);
+        });
+      });
+
+      document.querySelectorAll('.delete-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = parseInt(e.currentTarget.dataset.id);
+          deleteEvent(id);
+        });
+      });
+    }
+
+    function openModal(event = null) {
+      if (event) {
+        currentEventId = event.id;
+        modalTitle.textContent = 'Редактировать событие';
+        document.getElementById('eventType').value = event.type;
+        document.getElementById('eventName').value = event.name;
+        document.getElementById('eventDate').value = event.startDate;
+        if (event.type === 'vacation') {
+          document.getElementById('eventEndDate').value = event.endDate;
+        }
+        document.getElementById('eventColor').value = event.color;
+        toggleEndDateField();
+      } else {
+        currentEventId = null;
+        modalTitle.textContent = 'Добавить событие';
+        eventForm.reset();
+        document.getElementById('eventColor').value = '#3B82F6';
+        toggleEndDateField();
+      }
+      eventModal.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      eventModal.classList.add('hidden');
+    }
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+      
+      const type = document.getElementById('eventType').value;
+      const formData = {
+        type: type,
+        name: document.getElementById('eventName').value,
+        startDate: document.getElementById('eventDate').value,
+        endDate: type === 'birthday' ? document.getElementById('eventDate').value : document.getElementById('eventEndDate').value,
+        color: document.getElementById('eventColor').value
+      };
+
+      // Validate dates
+      if (new Date(formData.endDate) < new Date(formData.startDate)) {
+        alert('Дата окончания не может быть раньше даты начала');
+        return;
+      }
+
+      if (currentEventId) {
+        // Edit existing event
+        events = events.map(event => 
+          event.id === currentEventId ? { ...formData, id: currentEventId } : event
+        );
+      } else {
+        // Add new event
+        const newEvent = {
+          ...formData,
+          id: Date.now()
+        };
+        events.push(newEvent);
+      }
+
+      // Save to localStorage
+      localStorage.setItem('vacationEvents', JSON.stringify(events));
+      
+      renderCalendar();
+      updateEventsList();
+      closeModal();
+    }
+
+    function deleteEvent(id) {
+      events = events.filter(event => event.id !== id);
+      localStorage.setItem('vacationEvents', JSON.stringify(events));
+      renderCalendar();
+      updateEventsList();
+    }
+
+    function prevMonth() {
+      if (currentMonth === 0) {
+        currentMonth = 11;
+        currentYear--;
+      } else {
+        currentMonth--;
+      }
+      renderCalendar();
+      updateEventsList();
+    }
+
+    function nextMonth() {
+      if (currentMonth === 11) {
+        currentMonth = 0;
+        currentYear++;
+      } else {
+        currentMonth++;
+      }
+      renderCalendar();
+      updateEventsList();
+    }
+
+    // Helper functions
+    function getDaysInMonth(month, year) {
+      return new Date(year, month + 1, 0).getDate();
+    }
+
+    function getFirstDayOfMonth(month, year) {
+      const day = new Date(year, month, 1).getDay();
+      return day === 0 ? 6 : day - 1; // Adjust for Monday as first day
+    }
+
+    function getMonthName(month) {
+      const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+      return months[month];
+    }
+
+    function formatDate(dateString) {
+      const date = new Date(dateString);
+      return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'numeric' });
+    }
+
+    // Close modal when clicking outside
+    eventModal.addEventListener('click', (e) => {
+      if (e.target === eventModal) {
+        closeModal();
+      }
+    });
+
+    // Set today's date as default for new events
+    const today = new Date().toISOString().split('T')[0];
+    eventDate.value = today;
+    eventEndDate.value = today;
+  </script>
+</body>
+</html>
+```
+
+
